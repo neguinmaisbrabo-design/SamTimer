@@ -158,20 +158,52 @@ static void logf(const char *fmt, ...)
      * (leak, each plant, each repair, late-load) visible in the log so
      * the slow spots can be measured instead of guessed. */
     static struct timespec t0;
+    static int pfd = -2;
     struct timespec now;
+    char msg[1536];
+    char line[2048];
     va_list ap;
+    int n;
 
     clock_gettime(CLOCK_MONOTONIC, &now);
     if (!t0.tv_sec)
         t0 = now;
     long long ms = (long long)(now.tv_sec - t0.tv_sec) * 1000LL +
                    (long long)(now.tv_nsec - t0.tv_nsec) / 1000000LL;
-    printf("[+%5lld.%03llds] ", ms / 1000LL, ms % 1000LL);
 
     va_start(ap, fmt);
-    vprintf(fmt, ap);
+    vsnprintf(msg, sizeof(msg), fmt, ap);
     va_end(ap);
+
+    n = snprintf(line, sizeof(line), "[+%5lld.%03llds] %s",
+                 ms / 1000LL, ms % 1000LL, msg);
+    if (n < 0)
+        return;
+    if ((size_t)n >= sizeof(line))
+        n = (int)sizeof(line) - 1;
+
+    (void)fwrite(line, 1, (size_t)n, stdout);
+    (void)fflush(stdout);
     (void)fsync(STDOUT_FILENO);
+
+    /*
+     * Diagnostic builds need a log that survives a panic/reboot.  The
+     * shell can usually write shared storage; /data/local/tmp is the
+     * fallback when scoped storage denies that path.
+     */
+    if (pfd == -2)
+    {
+        pfd = open("/sdcard/Download/Pad7-uke/DIAG-umhread-native.log",
+                   O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
+        if (pfd < 0)
+            pfd = open("/data/local/tmp/samtimer/payload-native.log",
+                       O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
+    }
+    if (pfd >= 0)
+    {
+        (void)write(pfd, line, (size_t)n);
+        (void)fsync(pfd);
+    }
 }
 
 static int wr(const char *p, const char *s)
@@ -3883,7 +3915,8 @@ int main(int argc, char **argv)
     }
 
     pin(g_cpu);
-    logf("[+] pid=%d cpu=%d\n", getpid(), g_cpu);
+    logf("[+] pid=%d cpu=%d mode=%s diagnostic=%d\n", getpid(), g_cpu,
+         argc > 1 ? argv[1] : "default", g_umh_dry);
     enable_events();
     kick_rss();
     usleep(50000);

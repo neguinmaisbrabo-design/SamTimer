@@ -133,8 +133,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        autoRoot = getSharedPreferences(Prefs.NAME, MODE_PRIVATE)
-            .getBoolean(Prefs.AUTO_ROOT, false)
+        autoRoot = if (BuildMode.DIAGNOSTIC) false else
+            getSharedPreferences(Prefs.NAME, MODE_PRIVATE)
+                .getBoolean(Prefs.AUTO_ROOT, false)
         safeMode = getSharedPreferences(Prefs.NAME, MODE_PRIVATE)
             .getBoolean(Prefs.SAFE_MODE, false)
         rootLabel = getString(R.string.root_checking)
@@ -173,7 +174,10 @@ class MainActivity : ComponentActivity() {
                     logs = logs,
                     onRun = { showRunConfirm = true },
                     onAutoToggle = { checked ->
-                        if (checked) showAutoConfirm = true
+                        if (BuildMode.DIAGNOSTIC) {
+                            autoRoot = false
+                            appendLog(getString(R.string.log_diag_auto_off))
+                        } else if (checked) showAutoConfirm = true
                         else {
                             autoRoot = false
                             getSharedPreferences(Prefs.NAME, MODE_PRIVATE)
@@ -407,7 +411,15 @@ class MainActivity : ComponentActivity() {
             override fun onComplete(exitCode: Int, ksuLoaded: Boolean) {
                 main.post {
                     appendLog(getString(R.string.log_exit_fmt, exitCode, ksuLoaded))
-                    if (ksuLoaded) {
+                    if (BuildMode.DIAGNOSTIC) {
+                        if (exitCode == 0) {
+                            appendLog(getString(R.string.log_diag_ok))
+                            setStatus(getString(R.string.status_diag_ok), Accent)
+                        } else {
+                            appendLog(getString(R.string.log_diag_fail))
+                            setStatus(getString(R.string.status_diag_fail), Danger)
+                        }
+                    } else if (ksuLoaded) {
                         appendLog(getString(R.string.log_root_ok))
                         setStatus(getString(R.string.status_root_ok), Accent)
                     } else if (exitCode == 0) {

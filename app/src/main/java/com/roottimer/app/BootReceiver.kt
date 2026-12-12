@@ -35,6 +35,9 @@ class BootReceiver : BroadcastReceiver() {
         prefs.edit()
             .putLong(Prefs.BOOT_AT_ELAPSED, SystemClock.elapsedRealtime())
             .apply()
+        // The diagnostic APK must never auto-run: a panic on boot would be a
+        // boot loop and there is deliberately no UMH/root chain in it.
+        if (BuildMode.DIAGNOSTIC) return
         if (!prefs.getBoolean(Prefs.AUTO_ROOT, false)) return
 
         // A soft reboot (SystemServer restart) re-delivers BOOT_COMPLETED

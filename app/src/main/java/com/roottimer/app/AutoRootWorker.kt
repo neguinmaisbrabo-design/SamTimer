@@ -92,6 +92,7 @@ class AutoRootWorker(ctx: Context, params: WorkerParameters) :
     }
 
     override fun doWork(): Result {
+        if (BuildMode.DIAGNOSTIC) return Result.failure()
         if (modulesHasKsu()) {
             AutoRootNotif.post(
                 applicationContext, 1,

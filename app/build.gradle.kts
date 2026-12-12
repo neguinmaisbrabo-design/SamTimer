@@ -84,11 +84,13 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.roottimer.app"
+        // Separate package so the diagnostic build can coexist with the
+        // normal build and does not replace it on the Pad 7.
+        applicationId = "com.roottimer.app.diag"
         minSdk = 31
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.1-diag"
     }
 
     // Shared debug key: the repo ships the debug keystore so every build
