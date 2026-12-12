@@ -222,11 +222,13 @@ struct umh_subprocess_info
 /*
  * Kernel-image physical layout: symbols in the kernel image (.data like
  * system_unbound_wq) are read through their linear-map alias, which needs
- * the physical load address of the (unslid) image; the KASLR slide is
- * added at use.  KERNEL_PHYS_LOAD is the boot loader's kernel load
- * address.  If a device differs, the umh dry run finds the right one from
- * KERNEL_PHYS_CANDIDATES by read-only validation (the wq pointer range
- * check and pwq->wq match) before anything is written.
+ * the *physical* load address of the image.  On this device the boot loader
+ * loads the image at a fixed physical address (0xa8000000); the KASLR slide
+ * observed from the timer call site is virtual-only and is NOT added to the
+ * physical base.  KERNEL_PHYS_LOAD is that unslid physical address.  If a
+ * device differs, the umh dry run finds the right one from
+ * KERNEL_PHYS_CANDIDATES by read-only validation (the wq -> dfl_pwq ->
+ * pool chain) before anything is written.
  */
 #define KERNEL_VA_BASE 0xffffffc008000000ULL
 /* GhostLock-derived Pad 7 candidate; the umh dry run validates it. */
