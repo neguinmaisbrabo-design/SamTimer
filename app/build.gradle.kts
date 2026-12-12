@@ -49,17 +49,30 @@ val buildPayload by tasks.registering(Exec::class) {
     inputs.files(fileTree("src/main/cpp") { include("*.h") })
     outputs.file(out)
     doFirst {
+        // Keep the documented NDK path for normal desktop builds.  On Termux
+        // there is no x86_64 NDK, so fall back to the ARM64 clang that is
+        // already part of the environment.  The payload is then dynamically
+        // linked against bionic instead of being static; both forms execute
+        // from nativeLibraryDir.
         val ndk = ndkHome()
-            ?: throw GradleException(
-                "NDK not found — set ANDROID_NDK_HOME or ndk.dir in local.properties"
-            )
-        val cc = "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang"
-        if (!file(cc).exists()) throw GradleException("clang not found: $cc")
+        val cc: String
+        val extraFlags: List<String>
+        if (ndk != null) {
+            cc = "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang"
+            if (!file(cc).exists()) throw GradleException("clang not found: $cc")
+            extraFlags = listOf("-static")
+            logger.lifecycle("payload: NDK clang $cc")
+        } else {
+            cc = System.getenv("CC")?.takeIf { it.isNotBlank() } ?: "clang"
+            extraFlags = listOf("--target=aarch64-linux-android34")
+            logger.lifecycle("payload: NDK not found, using $cc (dynamic, Termux fallback)")
+        }
         out.parentFile.mkdirs()
         logger.lifecycle("payload: $src -> $out")
         commandLine(
             cc,
-            "-O2", "-std=gnu11", "-static",
+            "-O2", "-std=gnu11",
+            *extraFlags.toTypedArray(),
             "-ffunction-sections", "-fdata-sections",
             src.absolutePath, "-o", out.absolutePath
         )

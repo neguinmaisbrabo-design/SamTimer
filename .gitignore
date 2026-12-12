@@ -14,6 +14,9 @@ app/build/
 app/.externalNativeBuild/
 app/.cxx/
 
+# Generated exploit payload (rebuilt by the buildPayload Gradle task)
+app/src/main/jniLibs/arm64-v8a/libtimer.so
+
 # 发布签名密钥（切勿提交）
 app/keystore/
 
